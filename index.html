@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>MD5 Hacker Compact</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+body{background:#000;color:#0ff;font-family:Consolas,monospace;font-size:11px;}
+header{position:sticky;top:0;padding:3px 0;text-align:center;background:#004466;color:#0f0;font-size:11px;}
+#menuBtn{position:absolute;right:2px;top:2px;cursor:pointer;z-index:10001;}
+#menuBtn div{line-height:3px;font-size:12px;font-weight:900;}
+.menu{position:fixed;top:0;right:-170px;width:160px;height:100%;background:#001a1a;padding:3px;transition:.3s;border-left:1px solid #0ff;z-index:10000;}
+.menu.show{right:0;}
+.menu div{padding:3px;margin:2px 0;border:1px solid #0ff;border-radius:6px;cursor:pointer;font-size:11px;}
+.menu div:hover{background:#0ff;color:#000;}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.3);display:none;z-index:9999;}
+.overlay.show{display:block;}
+.box{width:190px;margin:3px auto;padding:4px;border:1px solid #0ff;border-radius:6px;background:#002233;}
+.hidden{display:none;}
+input,button,select{width:100%;margin:1px 0;padding:2px;background:#001a33;color:#0ff;border:1px solid #0ff;border-radius:4px;font-size:11px;}
+button:hover{background:#0ff;color:#000;cursor:pointer;}
+.log{max-height:70px;overflow:auto;font-size:10px;margin-top:2px;}
+.tai{color:#00ff6a;font-weight:900;animation:glowTX 1.6s infinite alternate;}
+.xiu{color:#ff4455;font-weight:900;animation:glowTX2 1.6s infinite alternate;}
+@keyframes glowTX{0%{color:#00ff6a;}50%{color:#00e5ff;}100%{color:#00ff6a;}}
+@keyframes glowTX2{0%{color:#ff4455;}50%{color:#00e5ff;}100%{color:#ff4455;}}
+</style>
+</head>
+<body>
+<header>
+MD5 Hacker Real
+<div id="menuBtn"><div>-</div><div>-</div><div>-</div></div>
+</header>
+
+<div class="menu" id="menu">
+  <div onclick="show('analyze')">Phân tích MD5</div>
+  <div onclick="show('history')">Lịch sử</div>
+  <div id="adminApproveBtn" class="hidden" onclick="show('approve')">Duyệt tài khoản</div>
+  <div id="adminLogBtn" class="hidden" onclick="show('adminlog')">Log hệ thống</div>
+  <div id="adminUsersBtn" class="hidden" onclick="show('usercontrol')">Quản lý user</div>
+  <div id="adminPassBtn" class="hidden" onclick="show('changePass')">Đổi mật khẩu</div>
+  <div onclick="logout()">Đăng xuất</div>
+</div>
+<div class="overlay" id="overlay"></div>
+
+<div class="box" id="loginBox">
+  <h3>Đăng nhập</h3>
+  <input id="username" placeholder="Username">
+  <input id="password" type="password" placeholder="Password">
+  <button onclick="login()">Đăng nhập</button>
+</div>
+
+<div class="box hidden" id="analyze">
+  <h4>Phân tích MD5</h4>
+  <input id="md5" placeholder="Nhập MD5 32 ký tự">
+  <button onclick="analyze()">Phân tích</button>
+  <div id="result" style="margin-top:4px;font-size:12px;"></div>
+</div>
+
+<div class="box hidden" id="history">
+  <h4>Lịch sử</h4>
+  <button onclick="clearHistory()">Xoá lịch sử</button>
+  <div id="logBox" class="log"></div>
+</div>
+
+<div class="box hidden" id="approve">
+  <h4>Duyệt tài khoản</h4>
+  <div id="pendingUsers" class="log"></div>
+</div>
+
+<div class="box hidden" id="adminlog">
+  <h4>Log hệ thống</h4>
+  <div id="adminLog" class="log"></div>
+</div>
+
+<script>
+let users=[
+  {username:"user1",password:"123",role:"user",approved:true},
+  {username:"admin",password:"admin123",role:"admin",approved:true}
+];
+let logList=[]; let curUser="";
+const menu=document.getElementById("menu");
+const overlay=document.getElementById("overlay");
+
+document.getElementById("menuBtn").onclick=()=>{menu.classList.toggle("show"); overlay.classList.toggle("show");};
+overlay.onclick=()=>{menu.classList.remove("show"); overlay.classList.remove("show");};
+
+function show(id){document.querySelectorAll('.box').forEach(b=>b.classList.add('hidden')); document.getElementById(id).classList.remove('hidden'); menu.classList.remove("show"); overlay.classList.remove("show");}
+
+function login(){
+  const u=document.getElementById("username").value.trim();
+  const p=document.getElementById("password").value.trim();
+  const user=users.find(x=>x.username===u && x.password===p);
+  if(!user){ alert("Sai tài khoản hoặc mật khẩu"); return; }
+  if(user.role==="user" && !user.approved){ alert("Chưa được admin duyệt"); return; }
+  curUser=user.username;
+  document.getElementById("loginBox").classList.add("hidden");
+  document.getElementById("analyze").classList.remove("hidden");
+  if(user.role==="admin"){
+    ["adminApproveBtn","adminLogBtn","adminUsersBtn","adminPassBtn"].forEach(id=>document.getElementById(id).classList.remove("hidden"));
+  }
+  renderLog();
+  renderPending();
+}
+
+function analyze(){
+  const md5=document.getElementById("md5").value.trim().toLowerCase();
+  if(!/^[a-f0-9]{32}$/.test(md5)){ alert("MD5 không hợp lệ"); return; }
+  let sum=0, bits="";
+  for(let c of md5){ let b=parseInt(c,16); sum+=b; bits+=b.toString(2).padStart(4,"0");}
+  let ones=(bits.match(/1/g)||[]).length;
+  let zeros=128-ones;
+  let entropy=-(ones/128*Math.log2(ones/128||1)+zeros/128*Math.log2(zeros/128||1)).toFixed(3);
+  const val=(sum%2===0)?"TÀI":"XỈU";
+  document.getElementById("result").innerHTML=
+    `Score: ${Math.round((1-Math.abs(ones-zeros)/128)*100)}/100 | Entropy: ${entropy} | 1/0: ${ones}/${zeros}<br>Result: <span class="${val==='TÀI'?'tai':'xiu'}">${val}</span><br>Bits: ${bits}`;
+  logList.unshift(`${new Date().toLocaleString()} - ${curUser}: ${md5} → ${val}`);
+  renderLog();
+}
+
+function renderLog(){document.getElementById("logBox").innerHTML=logList.filter(l=>l.includes(curUser)).slice(0,50).join("<br>");}
+function clearHistory(){logList=logList.filter(l=>!l.includes(curUser)); renderLog();}
+function logout(){location.reload();}
+
+function renderPending(){
+  const box=document.getElementById("pendingUsers"); box.innerHTML="";
+  users.filter(u=>u.role==="user" && !u.approved).forEach(u=>{
+    const div=document.createElement("div"); div.textContent=u.username+" ";
+    const btn=document.createElement("button"); btn.textContent="Duyệt"; btn.onclick=()=>{u.approved=true; renderPending();};
+    div.appendChild(btn); box.appendChild(div);
+  });
+}
+</script>
+</body>
+</html>
